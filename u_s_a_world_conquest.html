@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>U.S.A. World Conquest</title>
+  <style>
+    * { box-sizing: border-box; font-family: "Inter", Arial, sans-serif; }
+    body {
+      margin: 0;
+      background: #07111e;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: #111c2e;
+      border-bottom: 1px solid #243652;
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+    }
+    button {
+      background: #2563eb;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #1d4ed8; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button.active { background: #16a34a; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    .bulk-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .bulk-row-two {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .bulk-btn {
+      padding: 6px 4px;
+      font-size: 0.76rem;
+      background: #1d4ed8;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bulk-btn:hover {
+      background: #1e40af;
+    }
+    .bulk-btn.mega {
+      background: #7c3aed;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .bulk-btn.mega:hover {
+      background: #6d28d9;
+    }
+    #app {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+    }
+    #map-container {
+      flex: 1;
+      position: relative;
+      background: #08182c;
+      min-width: 0;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+    #sidebar {
+      width: 320px;
+      background: #111c2e;
+      border-left: 1px solid #243652;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+    }
+    .card {
+      background: #091322;
+      border: 1px solid #1e3250;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .card h2, .card h3 {
+      margin: 0 0 6px 0;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 6px 0;
+      font-size: 0.9rem;
+    }
+    .row input {
+      width: 72px;
+      padding: 4px 6px;
+      border-radius: 4px;
+      border: 1px solid #334155;
+      background: #16243b;
+      color: #ffffff;
+      text-align: center;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 820px) {
+      body { overflow: auto; height: auto; }
+      #app { flex-direction: column; }
+      #map-container { height: 55vh; min-height: 320px; }
+      #sidebar { width: 100%; border-left: none; border-top: 1px solid #243652; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hud-group">
+      <span>Nation: <strong>U.S.A.</strong></span>
+      <span>Level: <strong id="game-level">1</strong> (<span id="level-progress">0/5</span>)</span>
+      <span>Treasury: $<strong id="gold">600</strong> (+<span id="income">160</span>/mo)</span>
+      <span>Date: <strong id="date">January 1, 2026</strong></span>
+    </div>
+    <div class="hud-group">
+      <button id="pause-btn" type="button" onclick="togglePause()">Pause</button>
+      <button id="speed-btn" type="button" onclick="toggleSpeed()">Speed: 1x</button>
+      <button class="secondary" type="button" onclick="resetGame()">Reset</button>
+    </div>
+  </header>
+
+  <div id="app">
+    <div id="map-container">
+      <canvas id="world-canvas"></canvas>
+    </div>
+
+    <aside id="sidebar">
+      <div class="card">
+        <h2 id="t-name">United States</h2>
+        <div id="t-owner" style="color:#60a5fa; font-size:0.88rem; margin-bottom:8px;">Owner: U.S.A.</div>
+        <div class="row"><span>Army Divisions:</span><strong id="t-army">0</strong></div>
+        <div class="row"><span>Air Wings:</span><strong id="t-air">0</strong></div>
+        <div class="row"><span>Naval Squadrons:</span><strong id="t-navy">0</strong></div>
+        <div class="row"><span>Monthly Income:</span><strong>$<span id="t-income">0</span></strong></div>
+      </div>
+
+      <div id="train-card" class="card">
+        <h3>Train Forces</h3>
+        <div style="margin-top:6px;">
+          <button id="train-army-btn" type="button" style="width:100%;" onclick="trainUnit('army', 1)">+ Army Division ($100)</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button id="train-air-btn" type="button" style="width:100%;" onclick="trainUnit('air', 1)">+ Air Wing ($200)</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button id="train-navy-btn" type="button" style="width:100%;" onclick="trainUnit('navy', 1)">+ Naval Squadron ($250)</button>
+        </div>
+      </div>
+
+      <div id="income-card" class="card">
+        <h3>Territory Economy</h3>
+        <div class="row"><span>Economy Level:</span><strong id="t-inc-lv">1</strong></div>
+        <button id="upgrade-income-btn" type="button" style="width:100%; margin-top:6px;" onclick="upgradeMonthlyIncome(1)">
+          Upgrade Monthly Income (+$100000/mo · $250)
+        </button>
+      </div>
+
+      <div id="abilities-card" class="card">
+        <h3>Abilities</h3>
+        <div class="row">
+          <span>Invader Bonus:</span>
+          <strong>+<span id="invader-level">0</span> / 100 invades</strong>
+        </div>
+        <button id="invader-ability-btn" type="button" style="width:100%; margin-top:6px;" onclick="upgradeInvaderAbility()">
+          Invader +1 ($100,000,000)
+        </button>
+      </div>
+
+      <div id="dispatch-card" class="card hidden">
+        <h3 id="dispatch-title">Send Forces</h3>
+        <div id="dispatch-from" style="font-size:0.8rem; color:#94a3b8; margin-bottom:8px;">From: -</div>
+        <div class="row">
+          <label for="send-army">Army:</label>
+          <input id="send-army" type="number" min="0" value="0" />
+        </div>
+        <div class="row">
+          <label for="send-air">Air:</label>
+          <input id="send-air" type="number" min="0" value="0" />
+        </div>
+        <div class="row">
+          <label for="send-navy">Navy:</label>
+          <input id="send-navy" type="number" min="0" value="0" />
+        </div>
+        <button id="dispatch-btn" type="button" style="width:100%; margin-top:8px;" onclick="dispatchForces()">Send Forces</button>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const PLAYER = "U.S.A.";
+    const USA_COLOR = "#2563eb";
+    const MONTHS = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    const UNIT_STATS = {
+      army: { cost: 100, power: 10 },
+      air:  { cost: 200, power: 25 },
+      navy: { cost: 250, power: 20 }
+    };
+    const INCOME_UPGRADE_BASE_COST = 250;
+    const INCOME_UPGRADE_STEP = 125;
+    const INCOME_UPGRADE_GAIN = 100000;
+    const INVADER_ABILITY_COST = 100000000;
+    const INVADER_ABILITY_MAX = 100;
+    const CAPTURES_PER_LEVEL = 5;
+    const EXPENSE_INCREASE_PER_BUY = 100;
+
+    // Raw catalog of all 195 world countries (193 UN member states + 2 UN observer states: Holy See, Palestine)
+    const ALL_195_COUNTRY_SPECS = [
+      ["Afghanistan", "Central Asia", "#ca8a04", 0.675, 0.375, false, 115, 2, 1, 0],
+      ["Albania", "Adriatic Bloc", "#e11d48", 0.548, 0.345, true, 115, 2, 1, 1],
+      ["Algeria", "North Africa", "#d97706", 0.505, 0.425, true, 130, 3, 1, 1],
+      ["Andorra", "Euro Union", "#8b5cf6", 0.495, 0.335, false, 100, 1, 0, 0],
+      ["Angola", "Southern Africa", "#b45309", 0.535, 0.655, true, 125, 2, 1, 1],
+      ["Antigua and Barbuda", "Caribbean Pact", "#0d9488", 0.295, 0.475, true, 95, 1, 0, 1],
+      ["Argentina", "Southern Cone", "#059669", 0.295, 0.785, true, 140, 3, 1, 1],
+      ["Armenia", "Caucasus Bloc", "#c026d3", 0.615, 0.340, false, 105, 2, 1, 0],
+      ["Australia", "Oceania", "#22c55e", 0.845, 0.755, true, 155, 3, 2, 2],
+      ["Austria", "Euro Union", "#8b5cf6", 0.535, 0.310, false, 125, 2, 1, 0],
+      ["Azerbaijan", "Caucasus Bloc", "#c026d3", 0.625, 0.345, true, 115, 2, 1, 1],
+      ["Bahamas", "Caribbean Pact", "#0d9488", 0.255, 0.435, true, 105, 1, 0, 1],
+      ["Bahrain", "Gulf Bloc", "#eab308", 0.625, 0.425, true, 110, 1, 1, 1],
+      ["Bangladesh", "South Asia", "#f97316", 0.725, 0.435, true, 125, 3, 1, 1],
+      ["Barbados", "Caribbean Pact", "#0d9488", 0.305, 0.485, true, 95, 1, 0, 1],
+      ["Belarus", "Eastern Europe", "#9333ea", 0.565, 0.265, false, 115, 2, 1, 0],
+      ["Belgium", "Euro Union", "#8b5cf6", 0.505, 0.295, true, 125, 2, 1, 1],
+      ["Belize", "Central America", "#f59e0b", 0.220, 0.485, true, 100, 1, 0, 1],
+      ["Benin", "West Africa", "#d97706", 0.515, 0.525, true, 105, 1, 0, 1],
+      ["Bhutan", "South Asia", "#f97316", 0.735, 0.405, false, 100, 1, 0, 0],
+      ["Bolivia", "Andes Pact", "#10b981", 0.295, 0.685, false, 115, 2, 1, 0],
+      ["Bosnia and Herzegovina", "Adriatic Bloc", "#e11d48", 0.542, 0.332, true, 105, 2, 0, 1],
+      ["Botswana", "Southern Africa", "#b45309", 0.555, 0.725, false, 115, 2, 1, 0],
+      ["Brazil", "Andes Pact", "#10b981", 0.335, 0.645, true, 155, 4, 2, 2],
+      ["Brunei", "Pacific Rim", "#06b6d4", 0.795, 0.545, true, 105, 1, 0, 1],
+      ["Bulgaria", "Adriatic Bloc", "#e11d48", 0.562, 0.342, true, 115, 2, 1, 1],
+      ["Burkina Faso", "West Africa", "#d97706", 0.505, 0.505, false, 105, 1, 0, 0],
+      ["Burundi", "Great Lakes", "#c2410c", 0.575, 0.605, false, 100, 1, 0, 0],
+      ["Cabo Verde", "West Africa", "#d97706", 0.435, 0.485, true, 95, 1, 0, 1],
+      ["Cambodia", "Indochina", "#14b8a6", 0.775, 0.495, true, 110, 2, 1, 1],
+      ["Cameroon", "Central Africa", "#b45309", 0.535, 0.545, true, 115, 2, 1, 1],
+      ["Canada", "North Pact", "#14b8a6", 0.195, 0.215, true, 150, 3, 2, 2],
+      ["Central African Republic", "Central Africa", "#b45309", 0.555, 0.535, false, 105, 1, 0, 0],
+      ["Chad", "Central Africa", "#b45309", 0.555, 0.485, false, 110, 2, 1, 0],
+      ["Chile", "Southern Cone", "#059669", 0.265, 0.745, true, 130, 3, 1, 1],
+      ["China", "Eurasia", "#dc2626", 0.765, 0.385, true, 190, 5, 3, 2],
+      ["Colombia", "Andes Pact", "#10b981", 0.265, 0.565, true, 130, 3, 1, 1],
+      ["Comoros", "Indian Ocean", "#0284c7", 0.615, 0.655, true, 95, 1, 0, 1],
+      ["Congo", "Central Africa", "#b45309", 0.545, 0.585, true, 110, 2, 0, 1],
+      ["Costa Rica", "Central America", "#f59e0b", 0.235, 0.525, true, 105, 1, 0, 1],
+      ["Côte d'Ivoire", "West Africa", "#d97706", 0.495, 0.535, true, 115, 2, 0, 1],
+      ["Croatia", "Adriatic Bloc", "#e11d48", 0.536, 0.325, true, 115, 2, 1, 1],
+      ["Cuba", "Caribbean Pact", "#0d9488", 0.255, 0.465, true, 110, 2, 0, 1],
+      ["Cyprus", "Levant Pact", "#eab308", 0.585, 0.375, true, 105, 1, 1, 1],
+      ["Czechia", "Euro Union", "#8b5cf6", 0.535, 0.295, false, 125, 2, 1, 0],
+      ["Democratic Republic of the Congo", "Central Africa", "#b45309", 0.558, 0.605, true, 125, 3, 1, 1],
+      ["Denmark", "Nordic Bloc", "#0ea5e9", 0.522, 0.255, true, 130, 2, 1, 1],
+      ["Djibouti", "Horn of Africa", "#ea580c", 0.605, 0.505, true, 100, 1, 0, 1],
+      ["Dominica", "Caribbean Pact", "#0d9488", 0.298, 0.480, true, 95, 1, 0, 1],
+      ["Dominican Republic", "Caribbean Pact", "#0d9488", 0.278, 0.475, true, 110, 2, 0, 1],
+      ["Ecuador", "Andes Pact", "#10b981", 0.252, 0.595, true, 115, 2, 1, 1],
+      ["Egypt", "North Africa", "#d97706", 0.575, 0.435, true, 140, 3, 2, 1],
+      ["El Salvador", "Central America", "#f59e0b", 0.222, 0.505, true, 105, 1, 0, 1],
+      ["Equatorial Guinea", "Central Africa", "#b45309", 0.525, 0.565, true, 105, 1, 0, 1],
+      ["Eritrea", "Horn of Africa", "#ea580c", 0.595, 0.485, true, 105, 2, 1, 1],
+      ["Estonia", "Nordic Bloc", "#0ea5e9", 0.565, 0.235, true, 115, 2, 1, 1],
+      ["Eswatini", "Southern Africa", "#b45309", 0.575, 0.745, false, 100, 1, 0, 0],
+      ["Ethiopia", "Horn of Africa", "#ea580c", 0.595, 0.535, false, 125, 3, 1, 0],
+      ["Fiji", "Oceania", "#22c55e", 0.925, 0.685, true, 100, 1, 0, 1],
+      ["Finland", "Nordic Bloc", "#0ea5e9", 0.565, 0.205, true, 130, 2, 1, 1],
+      ["France", "Euro Union", "#8b5cf6", 0.498, 0.312, true, 155, 3, 2, 2],
+      ["Gabon", "Central Africa", "#b45309", 0.532, 0.575, true, 110, 1, 0, 1],
+      ["Gambia", "West Africa", "#d97706", 0.468, 0.505, true, 95, 1, 0, 1],
+      ["Georgia", "Caucasus Bloc", "#c026d3", 0.608, 0.332, true, 110, 2, 1, 1],
+      ["Germany", "Euro Union", "#8b5cf6", 0.518, 0.292, true, 160, 3, 2, 1],
+      ["Ghana", "West Africa", "#d97706", 0.505, 0.538, true, 115, 2, 1, 1],
+      ["Greece", "Adriatic Bloc", "#e11d48", 0.558, 0.358, true, 125, 2, 1, 2],
+      ["Grenada", "Caribbean Pact", "#0d9488", 0.296, 0.495, true, 95, 1, 0, 1],
+      ["Guatemala", "Central America", "#f59e0b", 0.215, 0.498, true, 110, 2, 0, 1],
+      ["Guinea", "West Africa", "#d97706", 0.482, 0.518, true, 105, 2, 0, 1],
+      ["Guinea-Bissau", "West Africa", "#d97706", 0.472, 0.512, true, 95, 1, 0, 1],
+      ["Guyana", "Andes Pact", "#10b981", 0.315, 0.568, true, 105, 1, 0, 1],
+      ["Haiti", "Caribbean Pact", "#0d9488", 0.272, 0.478, true, 100, 1, 0, 1],
+      ["Holy See", "Euro Union", "#8b5cf6", 0.525, 0.340, false, 100, 1, 0, 0],
+      ["Honduras", "Central America", "#f59e0b", 0.228, 0.502, true, 105, 2, 0, 1],
+      ["Hungary", "Euro Union", "#8b5cf6", 0.545, 0.312, false, 120, 2, 1, 0],
+      ["Iceland", "Nordic Bloc", "#0ea5e9", 0.448, 0.205, true, 110, 1, 1, 1],
+      ["India", "South Asia", "#f97316", 0.705, 0.455, true, 165, 4, 2, 2],
+      ["Indonesia", "Pacific Rim", "#06b6d4", 0.785, 0.585, true, 140, 3, 1, 2],
+      ["Iran", "Gulf Bloc", "#eab308", 0.642, 0.388, true, 145, 3, 2, 1],
+      ["Iraq", "Gulf Bloc", "#eab308", 0.612, 0.395, true, 125, 3, 1, 1],
+      ["Ireland", "Euro Union", "#8b5cf6", 0.472, 0.278, true, 125, 1, 1, 1],
+      ["Israel", "Levant Pact", "#eab308", 0.588, 0.405, true, 130, 3, 2, 1],
+      ["Italy", "Euro Union", "#8b5cf6", 0.526, 0.335, true, 145, 3, 2, 2],
+      ["Jamaica", "Caribbean Pact", "#0d9488", 0.264, 0.482, true, 100, 1, 0, 1],
+      ["Japan", "Pacific Rim", "#ec4899", 0.858, 0.368, true, 155, 3, 2, 2],
+      ["Jordan", "Levant Pact", "#eab308", 0.595, 0.408, true, 110, 2, 1, 1],
+      ["Kazakhstan", "Central Asia", "#ca8a04", 0.665, 0.295, true, 130, 3, 1, 1],
+      ["Kenya", "Great Lakes", "#c2410c", 0.588, 0.585, true, 120, 2, 1, 1],
+      ["Kiribati", "Oceania", "#22c55e", 0.945, 0.585, true, 95, 1, 0, 1],
+      ["Kuwait", "Gulf Bloc", "#eab308", 0.622, 0.408, true, 115, 2, 1, 1],
+      ["Kyrgyzstan", "Central Asia", "#ca8a04", 0.702, 0.328, false, 105, 2, 0, 0],
+      ["Laos", "Indochina", "#14b8a6", 0.772, 0.465, false, 105, 2, 0, 0],
+      ["Latvia", "Nordic Bloc", "#0ea5e9", 0.562, 0.248, true, 115, 2, 1, 1],
+      ["Lebanon", "Levant Pact", "#eab308", 0.592, 0.388, true, 105, 1, 0, 1],
+      ["Lesotho", "Southern Africa", "#b45309", 0.566, 0.765, false, 100, 1, 0, 0],
+      ["Liberia", "West Africa", "#d97706", 0.488, 0.532, true, 100, 1, 0, 1],
+      ["Libya", "North Africa", "#d97706", 0.542, 0.435, true, 120, 2, 1, 1],
+      ["Liechtenstein", "Euro Union", "#8b5cf6", 0.516, 0.314, false, 100, 1, 0, 0],
+      ["Lithuania", "Nordic Bloc", "#0ea5e9", 0.558, 0.258, true, 115, 2, 1, 1],
+      ["Luxembourg", "Euro Union", "#8b5cf6", 0.508, 0.302, false, 115, 1, 0, 0],
+      ["Madagascar", "Indian Ocean", "#0284c7", 0.618, 0.705, true, 115, 2, 0, 1],
+      ["Malawi", "Southern Africa", "#b45309", 0.582, 0.665, false, 105, 1, 0, 0],
+      ["Malaysia", "Pacific Rim", "#06b6d4", 0.778, 0.542, true, 130, 2, 1, 1],
+      ["Maldives", "Indian Ocean", "#0284c7", 0.688, 0.555, true, 95, 1, 0, 1],
+      ["Mali", "West Africa", "#d97706", 0.502, 0.475, false, 110, 2, 0, 0],
+      ["Malta", "Adriatic Bloc", "#e11d48", 0.532, 0.365, true, 100, 1, 0, 1],
+      ["Marshall Islands", "Oceania", "#22c55e", 0.918, 0.525, true, 95, 1, 0, 1],
+      ["Mauritania", "West Africa", "#d97706", 0.478, 0.468, true, 105, 1, 0, 1],
+      ["Mauritius", "Indian Ocean", "#0284c7", 0.642, 0.705, true, 105, 1, 0, 1],
+      ["Mexico", "Southern Bloc", "#f59e0b", 0.198, 0.465, true, 135, 3, 1, 1],
+      ["Micronesia", "Oceania", "#22c55e", 0.892, 0.538, true, 95, 1, 0, 1],
+      ["Moldova", "Eastern Europe", "#9333ea", 0.574, 0.312, false, 105, 1, 0, 0],
+      ["Monaco", "Euro Union", "#8b5cf6", 0.512, 0.332, true, 105, 1, 0, 1],
+      ["Mongolia", "Central Asia", "#ca8a04", 0.762, 0.305, false, 110, 2, 1, 0],
+      ["Montenegro", "Adriatic Bloc", "#e11d48", 0.546, 0.338, true, 100, 1, 0, 1],
+      ["Morocco", "North Africa", "#d97706", 0.482, 0.408, true, 120, 2, 1, 1],
+      ["Mozambique", "Southern Africa", "#b45309", 0.588, 0.695, true, 115, 2, 0, 1],
+      ["Myanmar", "Indochina", "#14b8a6", 0.755, 0.455, true, 120, 2, 1, 1],
+      ["Namibia", "Southern Africa", "#b45309", 0.542, 0.715, true, 110, 2, 1, 1],
+      ["Nauru", "Oceania", "#22c55e", 0.905, 0.575, true, 95, 1, 0, 1],
+      ["Nepal", "South Asia", "#f97316", 0.718, 0.412, false, 105, 2, 0, 0],
+      ["Netherlands", "Euro Union", "#8b5cf6", 0.510, 0.285, true, 135, 2, 1, 1],
+      ["New Zealand", "Oceania", "#22c55e", 0.922, 0.825, true, 125, 2, 1, 1],
+      ["Nicaragua", "Central America", "#f59e0b", 0.232, 0.512, true, 105, 1, 0, 1],
+      ["Niger", "West Africa", "#d97706", 0.525, 0.478, false, 110, 2, 0, 0],
+      ["Nigeria", "West Africa", "#d97706", 0.525, 0.528, true, 135, 3, 1, 1],
+      ["North Korea", "Pacific Rim", "#ec4899", 0.822, 0.352, true, 125, 3, 1, 1],
+      ["North Macedonia", "Adriatic Bloc", "#e11d48", 0.554, 0.348, false, 105, 1, 0, 0],
+      ["Norway", "Nordic Bloc", "#0ea5e9", 0.525, 0.215, true, 135, 2, 1, 2],
+      ["Oman", "Gulf Bloc", "#eab308", 0.638, 0.448, true, 115, 2, 1, 1],
+      ["Pakistan", "South Asia", "#f97316", 0.685, 0.405, true, 135, 3, 1, 1],
+      ["Palau", "Oceania", "#22c55e", 0.855, 0.535, true, 95, 1, 0, 1],
+      ["Palestine", "Levant Pact", "#eab308", 0.591, 0.402, true, 100, 1, 0, 1],
+      ["Panama", "Central America", "#f59e0b", 0.245, 0.538, true, 115, 2, 0, 1],
+      ["Papua New Guinea", "Oceania", "#22c55e", 0.865, 0.615, true, 115, 2, 0, 1],
+      ["Paraguay", "Southern Cone", "#059669", 0.308, 0.715, false, 110, 2, 0, 0],
+      ["Peru", "Andes Pact", "#10b981", 0.268, 0.635, true, 125, 2, 1, 1],
+      ["Philippines", "Pacific Rim", "#06b6d4", 0.818, 0.505, true, 125, 2, 1, 1],
+      ["Poland", "Eastern Europe", "#9333ea", 0.542, 0.285, true, 135, 3, 1, 1],
+      ["Portugal", "Euro Union", "#8b5cf6", 0.478, 0.348, true, 120, 2, 1, 1],
+      ["Qatar", "Gulf Bloc", "#eab308", 0.628, 0.432, true, 120, 1, 1, 1],
+      ["Romania", "Eastern Europe", "#9333ea", 0.562, 0.322, true, 125, 2, 1, 1],
+      ["Russia", "Eurasia", "#ef4444", 0.715, 0.215, true, 180, 5, 3, 2],
+      ["Rwanda", "Great Lakes", "#c2410c", 0.572, 0.595, false, 105, 1, 0, 0],
+      ["Saint Kitts and Nevis", "Caribbean Pact", "#0d9488", 0.292, 0.472, true, 95, 1, 0, 1],
+      ["Saint Lucia", "Caribbean Pact", "#0d9488", 0.297, 0.486, true, 95, 1, 0, 1],
+      ["Saint Vincent and the Grenadines", "Caribbean Pact", "#0d9488", 0.296, 0.491, true, 95, 1, 0, 1],
+      ["Samoa", "Oceania", "#22c55e", 0.942, 0.665, true, 95, 1, 0, 1],
+      ["San Marino", "Euro Union", "#8b5cf6", 0.524, 0.328, false, 100, 1, 0, 0],
+      ["Sao Tome and Principe", "Central Africa", "#b45309", 0.515, 0.575, true, 95, 1, 0, 1],
+      ["Saudi Arabia", "Gulf Bloc", "#eab308", 0.618, 0.438, true, 150, 3, 2, 1],
+      ["Senegal", "West Africa", "#d97706", 0.472, 0.498, true, 110, 2, 0, 1],
+      ["Serbia", "Adriatic Bloc", "#e11d48", 0.550, 0.330, false, 115, 2, 1, 0],
+      ["Seychelles", "Indian Ocean", "#0284c7", 0.635, 0.615, true, 95, 1, 0, 1],
+      ["Sierra Leone", "West Africa", "#d97706", 0.482, 0.528, true, 100, 1, 0, 1],
+      ["Singapore", "Pacific Rim", "#06b6d4", 0.772, 0.558, true, 125, 1, 1, 1],
+      ["Slovakia", "Euro Union", "#8b5cf6", 0.546, 0.302, false, 115, 2, 1, 0],
+      ["Slovenia", "Adriatic Bloc", "#e11d48", 0.532, 0.318, true, 115, 2, 1, 1],
+      ["Solomon Islands", "Oceania", "#22c55e", 0.892, 0.635, true, 100, 1, 0, 1],
+      ["Somalia", "Horn of Africa", "#ea580c", 0.612, 0.548, true, 110, 2, 0, 1],
+      ["South Africa", "Southern Africa", "#b45309", 0.558, 0.765, true, 140, 3, 1, 1],
+      ["South Korea", "Pacific Rim", "#ec4899", 0.825, 0.372, true, 145, 3, 2, 2],
+      ["South Sudan", "Great Lakes", "#c2410c", 0.572, 0.538, false, 105, 2, 0, 0],
+      ["Spain", "Euro Union", "#8b5cf6", 0.486, 0.345, true, 140, 3, 2, 1],
+      ["Sri Lanka", "South Asia", "#f97316", 0.715, 0.515, true, 110, 1, 0, 1],
+      ["Sudan", "North Africa", "#d97706", 0.572, 0.495, true, 120, 2, 1, 1],
+      ["Suriname", "Andes Pact", "#10b981", 0.322, 0.572, true, 100, 1, 0, 1],
+      ["Sweden", "Nordic Bloc", "#0ea5e9", 0.542, 0.215, true, 130, 2, 1, 1],
+      ["Switzerland", "Euro Union", "#8b5cf6", 0.512, 0.315, false, 130, 2, 1, 0],
+      ["Syria", "Levant Pact", "#eab308", 0.598, 0.382, true, 115, 2, 1, 1],
+      ["Tajikistan", "Central Asia", "#ca8a04", 0.695, 0.348, false, 105, 2, 0, 0],
+      ["Tanzania", "Great Lakes", "#c2410c", 0.585, 0.625, true, 120, 2, 0, 1],
+      ["Thailand", "Indochina", "#14b8a6", 0.765, 0.485, true, 125, 2, 1, 1],
+      ["Timor-Leste", "Pacific Rim", "#06b6d4", 0.818, 0.618, true, 95, 1, 0, 1],
+      ["Togo", "West Africa", "#d97706", 0.510, 0.532, true, 100, 1, 0, 1],
+      ["Tonga", "Oceania", "#22c55e", 0.938, 0.715, true, 95, 1, 0, 1],
+      ["Trinidad and Tobago", "Caribbean Pact", "#0d9488", 0.295, 0.518, true, 105, 1, 0, 1],
+      ["Tunisia", "North Africa", "#d97706", 0.518, 0.375, true, 115, 2, 1, 1],
+      ["Turkey", "Levant Pact", "#eab308", 0.585, 0.352, true, 145, 3, 2, 1],
+      ["Turkmenistan", "Central Asia", "#ca8a04", 0.658, 0.348, true, 115, 2, 1, 1],
+      ["Tuvalu", "Oceania", "#22c55e", 0.935, 0.635, true, 95, 1, 0, 1],
+      ["Uganda", "Great Lakes", "#c2410c", 0.578, 0.578, false, 110, 2, 0, 0],
+      ["Ukraine", "Eastern Europe", "#9333ea", 0.578, 0.298, true, 140, 3, 1, 1],
+      ["United Arab Emirates", "Gulf Bloc", "#eab308", 0.634, 0.438, true, 130, 2, 2, 1],
+      ["United Kingdom", "Euro Union", "#8b5cf6", 0.486, 0.272, true, 150, 3, 2, 2],
+      ["United States", "U.S.A.", "#2563eb", 0.195, 0.365, true, 10000000000000, 5, 3, 3],
+      ["Uruguay", "Southern Cone", "#059669", 0.318, 0.768, true, 115, 2, 0, 1],
+      ["Uzbekistan", "Central Asia", "#ca8a04", 0.678, 0.332, false, 115, 2, 1, 0],
+      ["Vanuatu", "Oceania", "#22c55e", 0.908, 0.665, true, 95, 1, 0, 1],
+      ["Venezuela", "Andes Pact", "#10b981", 0.288, 0.558, true, 125, 2, 1, 1],
+      ["Vietnam", "Indochina", "#14b8a6", 0.782, 0.475, true, 125, 3, 1, 1],
+      ["Yemen", "Gulf Bloc", "#eab308", 0.625, 0.478, true, 115, 2, 1, 1],
+      ["Zambia", "Southern Africa", "#b45309", 0.565, 0.675, false, 115, 2, 0, 0],
+      ["Zimbabwe", "Southern Africa", "#b45309", 0.568, 0.705, false, 110, 2, 0, 0]
+    ];
+
+    // 100 additional strategic territories/regions to expand the map to 295 total entries
+    const EXTRA_100_TERRITORY_SPECS = [
+      ["Alaska", "North Pact", "#14b8a6", 0.115, 0.195, true, 130, 2, 1, 1],
+      ["Yukon", "North Pact", "#14b8a6", 0.145, 0.185, true, 105, 1, 0, 1],
+      ["British Columbia", "North Pact", "#14b8a6", 0.148, 0.245, true, 125, 2, 1, 1],
+      ["Quebec", "North Pact", "#14b8a6", 0.245, 0.215, true, 130, 2, 1, 1],
+      ["Newfoundland", "North Pact", "#14b8a6", 0.288, 0.228, true, 110, 1, 0, 1],
+      ["Greenland", "Nordic Bloc", "#0ea5e9", 0.365, 0.145, true, 115, 1, 1, 1],
+      ["Baja California", "Southern Bloc", "#f59e0b", 0.165, 0.425, true, 110, 2, 0, 1],
+      ["Yucatan", "Southern Bloc", "#f59e0b", 0.215, 0.468, true, 115, 2, 0, 1],
+      ["Puerto Rico", "Caribbean Pact", "#0d9488", 0.285, 0.478, true, 105, 1, 0, 1],
+      ["Bermuda", "North Pact", "#14b8a6", 0.315, 0.415, true, 100, 1, 0, 1],
+      ["Galapagos", "Andes Pact", "#10b981", 0.205, 0.605, true, 100, 1, 0, 1],
+      ["Patagonia", "Southern Cone", "#059669", 0.278, 0.845, true, 120, 2, 1, 1],
+      ["Falkland Islands", "Southern Cone", "#059669", 0.318, 0.865, true, 100, 1, 0, 1],
+      ["Scotland", "Euro Union", "#8b5cf6", 0.482, 0.248, true, 120, 2, 1, 1],
+      ["Wales", "Euro Union", "#8b5cf6", 0.480, 0.278, true, 110, 1, 0, 1],
+      ["Corsica", "Euro Union", "#8b5cf6", 0.512, 0.338, true, 105, 1, 0, 1],
+      ["Sardinia", "Euro Union", "#8b5cf6", 0.512, 0.352, true, 105, 1, 0, 1],
+      ["Sicily", "Euro Union", "#8b5cf6", 0.528, 0.358, true, 115, 2, 0, 1],
+      ["Bavaria", "Euro Union", "#8b5cf6", 0.522, 0.305, false, 130, 2, 1, 0],
+      ["Catalonia", "Euro Union", "#8b5cf6", 0.492, 0.338, true, 125, 2, 0, 1],
+      ["Crete", "Adriatic Bloc", "#e11d48", 0.562, 0.372, true, 105, 1, 0, 1],
+      ["Crimea", "Eastern Europe", "#9333ea", 0.582, 0.322, true, 120, 2, 1, 1],
+      ["Svalbard", "Nordic Bloc", "#0ea5e9", 0.535, 0.145, true, 100, 1, 0, 1],
+      ["Faroe Islands", "Nordic Bloc", "#0ea5e9", 0.468, 0.222, true, 100, 1, 0, 1],
+      ["Aland", "Nordic Bloc", "#0ea5e9", 0.552, 0.225, true, 100, 1, 0, 1],
+      ["Azores", "Euro Union", "#8b5cf6", 0.418, 0.368, true, 105, 1, 0, 1],
+      ["Canary Islands", "Euro Union", "#8b5cf6", 0.452, 0.422, true, 110, 1, 0, 1],
+      ["Madeira", "Euro Union", "#8b5cf6", 0.448, 0.388, true, 105, 1, 0, 1],
+      ["Western Sahara", "North Africa", "#d97706", 0.465, 0.442, true, 105, 1, 0, 1],
+      ["Zanzibar", "Great Lakes", "#c2410c", 0.595, 0.635, true, 105, 1, 0, 1],
+      ["Reunion", "Indian Ocean", "#0284c7", 0.635, 0.725, true, 105, 1, 0, 1],
+      ["Mayotte", "Indian Ocean", "#0284c7", 0.618, 0.675, true, 100, 1, 0, 1],
+      ["Socotra", "Gulf Bloc", "#eab308", 0.628, 0.498, true, 100, 1, 0, 1],
+      ["Sinai", "North Africa", "#d97706", 0.582, 0.422, true, 115, 2, 1, 1],
+      ["Kurdistan", "Levant Pact", "#eab308", 0.612, 0.368, false, 115, 2, 1, 0],
+      ["Chechnya", "Caucasus Bloc", "#c026d3", 0.618, 0.322, false, 110, 2, 1, 0],
+      ["Dagestan", "Caucasus Bloc", "#c026d3", 0.625, 0.328, true, 110, 2, 0, 1],
+      ["Abkhazia", "Caucasus Bloc", "#c026d3", 0.602, 0.325, true, 100, 1, 0, 1],
+      ["Transnistria", "Eastern Europe", "#9333ea", 0.570, 0.316, false, 100, 1, 0, 0],
+      ["Kaliningrad", "Eastern Europe", "#9333ea", 0.548, 0.268, true, 115, 2, 1, 1],
+      ["Siberia West", "Eurasia", "#ef4444", 0.675, 0.225, true, 130, 3, 1, 1],
+      ["Siberia East", "Eurasia", "#ef4444", 0.775, 0.205, true, 130, 3, 1, 1],
+      ["Kamchatka", "Eurasia", "#ef4444", 0.865, 0.215, true, 115, 2, 1, 1],
+      ["Sakhalin", "Eurasia", "#ef4444", 0.848, 0.285, true, 110, 1, 0, 1],
+      ["Tibet", "Eurasia", "#dc2626", 0.728, 0.415, false, 120, 2, 1, 0],
+      ["Xinjiang", "Eurasia", "#dc2626", 0.715, 0.345, false, 125, 2, 1, 0],
+      ["Inner Mongolia", "Eurasia", "#dc2626", 0.775, 0.335, false, 125, 2, 1, 0],
+      ["Hainan", "Eurasia", "#dc2626", 0.785, 0.455, true, 110, 1, 0, 1],
+      ["Taiwan", "Pacific Rim", "#06b6d4", 0.812, 0.438, true, 135, 3, 2, 2],
+      ["Hokkaido", "Pacific Rim", "#ec4899", 0.868, 0.315, true, 120, 2, 1, 1],
+      ["Okinawa", "Pacific Rim", "#ec4899", 0.838, 0.418, true, 110, 1, 1, 1],
+      ["Jeju", "Pacific Rim", "#ec4899", 0.825, 0.388, true, 105, 1, 0, 1],
+      ["Luzon", "Pacific Rim", "#06b6d4", 0.818, 0.482, true, 120, 2, 1, 1],
+      ["Mindanao", "Pacific Rim", "#06b6d4", 0.822, 0.532, true, 115, 2, 0, 1],
+      ["Sumatra", "Pacific Rim", "#06b6d4", 0.768, 0.578, true, 125, 2, 1, 1],
+      ["Java", "Pacific Rim", "#06b6d4", 0.792, 0.608, true, 130, 2, 1, 1],
+      ["Borneo", "Pacific Rim", "#06b6d4", 0.802, 0.558, true, 125, 2, 0, 1],
+      ["Sulawesi", "Pacific Rim", "#06b6d4", 0.822, 0.582, true, 115, 2, 0, 1],
+      ["Bali", "Pacific Rim", "#06b6d4", 0.805, 0.612, true, 105, 1, 0, 1],
+      ["Sabah", "Pacific Rim", "#06b6d4", 0.808, 0.535, true, 110, 1, 0, 1],
+      ["Penang", "Pacific Rim", "#06b6d4", 0.768, 0.528, true, 105, 1, 0, 1],
+      ["Andaman", "South Asia", "#f97316", 0.742, 0.505, true, 100, 1, 0, 1],
+      ["Kashmir", "South Asia", "#f97316", 0.708, 0.378, false, 115, 2, 1, 0],
+      ["Punjab", "South Asia", "#f97316", 0.698, 0.418, false, 125, 2, 1, 0],
+      ["Goa", "South Asia", "#f97316", 0.698, 0.482, true, 110, 1, 0, 1],
+      ["Lakshadweep", "South Asia", "#f97316", 0.688, 0.518, true, 95, 1, 0, 1],
+      ["Balochistan", "South Asia", "#f97316", 0.665, 0.422, true, 110, 2, 0, 1],
+      ["Sindh", "South Asia", "#f97316", 0.678, 0.435, true, 115, 2, 0, 1],
+      ["Khorasan", "Gulf Bloc", "#eab308", 0.652, 0.378, false, 115, 2, 1, 0],
+      ["Hormuz", "Gulf Bloc", "#eab308", 0.635, 0.428, true, 115, 1, 1, 1],
+      ["Dhaka", "South Asia", "#f97316", 0.728, 0.442, true, 120, 2, 0, 1],
+      ["Chittagong", "South Asia", "#f97316", 0.735, 0.448, true, 110, 1, 0, 1],
+      ["Queensland", "Oceania", "#22c55e", 0.868, 0.715, true, 130, 2, 1, 1],
+      ["Western Australia", "Oceania", "#22c55e", 0.815, 0.755, true, 130, 2, 1, 1],
+      ["Tasmania", "Oceania", "#22c55e", 0.862, 0.835, true, 105, 1, 0, 1],
+      ["South Island", "Oceania", "#22c55e", 0.912, 0.845, true, 115, 2, 0, 1],
+      ["New Caledonia", "Oceania", "#22c55e", 0.902, 0.695, true, 105, 1, 0, 1],
+      ["Tahiti", "Oceania", "#22c55e", 0.958, 0.685, true, 105, 1, 0, 1],
+      ["Guam", "Oceania", "#22c55e", 0.878, 0.505, true, 110, 1, 1, 1],
+      ["Saipan", "Oceania", "#22c55e", 0.882, 0.492, true, 100, 1, 0, 1],
+      ["Bougainville", "Oceania", "#22c55e", 0.885, 0.625, true, 100, 1, 0, 1],
+      ["Christmas Island", "Oceania", "#22c55e", 0.778, 0.628, true, 95, 1, 0, 1],
+      ["Cocos Islands", "Oceania", "#22c55e", 0.758, 0.618, true, 95, 1, 0, 1],
+      ["Diego Garcia", "Indian Ocean", "#0284c7", 0.685, 0.595, true, 105, 1, 1, 1],
+      ["Kerguelen", "Indian Ocean", "#0284c7", 0.665, 0.825, true, 95, 1, 0, 1],
+      ["St. Helena", "West Africa", "#d97706", 0.455, 0.675, true, 95, 1, 0, 1],
+      ["Ascension", "West Africa", "#d97706", 0.452, 0.625, true, 95, 1, 0, 1],
+      ["Fernando de Noronha", "Andes Pact", "#10b981", 0.378, 0.615, true, 100, 1, 0, 1],
+      ["Amazonia", "Andes Pact", "#10b981", 0.312, 0.622, false, 125, 2, 0, 0],
+      ["Rio de Janeiro", "Andes Pact", "#10b981", 0.352, 0.712, true, 135, 3, 1, 1],
+      ["Mato Grosso", "Andes Pact", "#10b981", 0.318, 0.672, false, 120, 2, 0, 0],
+      ["Atacama", "Southern Cone", "#059669", 0.268, 0.708, true, 115, 2, 0, 1],
+      ["Tierra del Fuego", "Southern Cone", "#059669", 0.275, 0.875, true, 105, 1, 0, 1],
+      ["Oaxaca", "Southern Bloc", "#f59e0b", 0.195, 0.485, true, 110, 2, 0, 1],
+      ["Sonora", "Southern Bloc", "#f59e0b", 0.178, 0.428, true, 115, 2, 0, 1],
+      ["Cayman Islands", "Caribbean Pact", "#0d9488", 0.248, 0.478, true, 105, 1, 0, 1],
+      ["Turks and Caicos", "Caribbean Pact", "#0d9488", 0.275, 0.458, true, 100, 1, 0, 1],
+      ["Aruba", "Caribbean Pact", "#0d9488", 0.278, 0.515, true, 105, 1, 0, 1],
+      ["Curacao", "Caribbean Pact", "#0d9488", 0.284, 0.518, true, 105, 1, 0, 1],
+      ["Martinique", "Caribbean Pact", "#0d9488", 0.300, 0.493, true, 105, 1, 0, 1]
+    ];
+
+    // Build all 295 country/territory objects and connect each to its nearest neighbors
+    function buildAllCountries() {
+      const combinedSpecs = [...ALL_195_COUNTRY_SPECS, ...EXTRA_100_TERRITORY_SPECS];
+      const LARGE_TERRITORIES = new Set([
+        "Russia", "Canada", "China", "United States", "Brazil", "Australia", "India",
+        "Argentina", "Kazakhstan", "Algeria", "Democratic Republic of the Congo", "Saudi Arabia",
+        "Mexico", "Indonesia", "Sudan", "Libya", "Iran", "Mongolia", "Peru", "Chad", "Niger",
+        "Angola", "Mali", "South Africa", "Colombia", "Ethiopia", "Bolivia", "Mauritania", "Egypt",
+        "Siberia West", "Siberia East", "Alaska", "Greenland", "Amazonia", "Western Australia", "Queensland"
+      ]);
+      const MEDIUM_TERRITORIES = new Set([
+        "Tanzania", "Nigeria", "Venezuela", "Namibia", "Mozambique", "Pakistan", "Turkey",
+        "Chile", "Zambia", "Myanmar", "Afghanistan", "Somalia", "Central African Republic",
+        "Ukraine", "Madagascar", "Botswana", "Kenya", "France", "Thailand", "Spain",
+        "Turkmenistan", "Cameroon", "Papua New Guinea", "Sweden", "Uzbekistan", "Morocco",
+        "Iraq", "Paraguay", "Zimbabwe", "Japan", "Germany", "Congo", "Finland", "Vietnam",
+        "Malaysia", "Norway", "Poland", "Oman", "Italy", "Philippines", "Ecuador", "Burkina Faso",
+        "New Zealand", "Gabon", "Guinea", "United Kingdom", "Uganda", "Ghana", "Romania", "Laos",
+        "Quebec", "British Columbia", "Patagonia", "Tibet", "Xinjiang", "Inner Mongolia", "Borneo", "Sumatra", "Java"
+      ]);
+
+      const base = combinedSpecs.map(([name, faction, color, nx, ny, coastal, income, army, air, navy], id) => {
+        const areaWeight = LARGE_TERRITORIES.has(name)
+          ? 2.15
+          : MEDIUM_TERRITORIES.has(name)
+            ? 1.55
+            : 1.08;
+
+        return {
+          id,
+          name,
+          owner: name === "United States" ? PLAYER : faction,
+          color: name === "United States" ? USA_COLOR : color,
+          nx,
+          ny,
+          coastal,
+          areaWeight,
+          conqueredCount: 0,
+          neighbors: [],
+          income: name === "United States" ? 100000 : income,
+          incomeLevel: 1,
+          army,
+          air,
+          navy
+        };
+      });
+
+      for (let i = 0; i < base.length; i++) {
+        const distances = [];
+        for (let j = 0; j < base.length; j++) {
+          if (i === j) continue;
+          const dist = Math.hypot(base[i].nx - base[j].nx, base[i].ny - base[j].ny);
+          distances.push({ j, dist });
+        }
+        distances.sort((a, b) => a.dist - b.dist);
+        distances.slice(0, 3).forEach(({ j }) => {
+          if (!base[i].neighbors.includes(j)) base[i].neighbors.push(j);
+          if (!base[j].neighbors.includes(i)) base[j].neighbors.push(i);
+        });
+      }
+
+      return base;
+    }
+
+    const INITIAL_COUNTRIES = buildAllCountries();
+
+    let countries = [];
+    let selected = null;
+    let origin = null;
+    let day = 1;
+    let month = 0;
+    let year = 2026;
+    let gold = 600;
+    let paused = false;
+    let speed = 1;
+    let invaderBonusLevel = 0;
+    let invaderAbilityCost = INVADER_ABILITY_COST;
+    let unitExpenseAdd = { army: 0, air: 0, navy: 0 };
+    let incomeExpenseAdd = 0;
+    let gameLevel = 1;
+    let playerCaptures = 0;
+    let statusBanner = "";
+
+    const canvas = document.getElementById("world-canvas");
+    const ctx = canvas.getContext("2d");
+
+    function checkLevelUp(newlyCapturedCount = 1) {
+      playerCaptures += Math.max(1, newlyCapturedCount);
+      const computedLevel = 1 + Math.floor(playerCaptures / CAPTURES_PER_LEVEL);
+      if (computedLevel > gameLevel) {
+        const levelsGained = computedLevel - gameLevel;
+        gameLevel = computedLevel;
+        const levelBonusGold = levelsGained * 500;
+        gold += levelBonusGold;
+      }
+    }
+
+    function resetGame() {
+      try {
+        countries = INITIAL_COUNTRIES.map(c => ({ ...c, neighbors: [...c.neighbors] }));
+        selected = countries.find(c => c.name === "United States");
+        origin = selected;
+        day = 1;
+        month = 0;
+        year = 2026;
+        gold = 600;
+        paused = false;
+        speed = 1;
+        invaderBonusLevel = 0;
+        invaderAbilityCost = INVADER_ABILITY_COST;
+        unitExpenseAdd = { army: 0, air: 0, navy: 0 };
+        incomeExpenseAdd = 0;
+        gameLevel = 1;
+        playerCaptures = 0;
+        statusBanner = "";
+        document.getElementById("pause-btn").textContent = "Pause";
+        document.getElementById("speed-btn").textContent = "Speed: 1x";
+        document.getElementById("speed-btn").classList.remove("active");
+        resizeCanvas();
+        updateUI();
+      } catch (err) {
+        statusBanner = "Error starting game: " + err.message;
+        drawMap();
+      }
+    }
+
+    function resizeCanvas() {
+      const box = document.getElementById("map-container");
+      const w = Math.max(300, box.clientWidth || window.innerWidth - 320);
+      const h = Math.max(240, box.clientHeight || window.innerHeight - 56);
+      canvas.width = w;
+      canvas.height = h;
+      drawMap();
+    }
+
+    function drawContinents(w, h) {
+      ctx.fillStyle = "#162840";
+      ctx.strokeStyle = "#2b476e";
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.08, h * 0.14);
+      ctx.lineTo(w * 0.30, h * 0.15);
+      ctx.lineTo(w * 0.32, h * 0.35);
+      ctx.lineTo(w * 0.25, h * 0.56);
+      ctx.lineTo(w * 0.15, h * 0.54);
+      ctx.lineTo(w * 0.10, h * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(w * 0.37, h * 0.14, w * 0.05, h * 0.055, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.25, h * 0.58);
+      ctx.lineTo(w * 0.38, h * 0.63);
+      ctx.lineTo(w * 0.33, h * 0.87);
+      ctx.lineTo(w * 0.26, h * 0.84);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.44, h * 0.18);
+      ctx.lineTo(w * 0.88, h * 0.15);
+      ctx.lineTo(w * 0.90, h * 0.46);
+      ctx.lineTo(w * 0.74, h * 0.55);
+      ctx.lineTo(w * 0.60, h * 0.48);
+      ctx.lineTo(w * 0.45, h * 0.40);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(w * 0.46, h * 0.46);
+      ctx.lineTo(w * 0.61, h * 0.49);
+      ctx.lineTo(w * 0.63, h * 0.72);
+      ctx.lineTo(w * 0.54, h * 0.83);
+      ctx.lineTo(w * 0.46, h * 0.64);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(w * 0.80, h * 0.60, w * 0.055, h * 0.03, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(w * 0.85, h * 0.77, w * 0.065, h * 0.06, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    function drawMap() {
+      try {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.fillStyle = "#08182c";
+        ctx.fillRect(0, 0, w, h);
+
+        drawContinents(w, h);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.1)";
+        ctx.lineWidth = 1;
+        for (let gx = 0; gx <= 10; gx++) {
+          const x = (w / 10) * gx;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+        for (let gy = 0; gy <= 6; gy++) {
+          const y = (h / 6) * gy;
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
+
+        const territoryCells = countries.map((c, idx) => {
+          const cx = c.nx * w;
+          const cy = c.ny * h;
+          const neighborsByAngle = countries
+            .filter((_, j) => j !== idx)
+            .map(other => ({
+              dx: other.nx * w - cx,
+              dy: other.ny * h - cy,
+              angle: Math.atan2(other.ny * h - cy, other.nx * w - cx)
+            }))
+            .sort((a, b) => a.angle - b.angle);
+
+          const minDim = Math.min(w, h);
+          const expansionBoost = 1 + Math.min(1.4, (c.conqueredCount || 0) * 0.14);
+          const baseCellRadius = Math.max(
+            18,
+            Math.min(135, minDim * 0.048 * (c.areaWeight || 1.1) * expansionBoost)
+          );
+          const steps = 24;
+          const points = [];
+
+          for (let s = 0; s < steps; s++) {
+            const theta = (s / steps) * Math.PI * 2;
+            const dirX = Math.cos(theta);
+            const dirY = Math.sin(theta);
+            let maxReach = baseCellRadius;
+
+            for (let k = 0; k < neighborsByAngle.length; k++) {
+              const nb = neighborsByAngle[k];
+              const dist = Math.hypot(nb.dx, nb.dy);
+              if (dist < 1) continue;
+              const proj = (dirX * nb.dx + dirY * nb.dy) / dist;
+              if (proj > 0.12) {
+                const share = Math.min(0.82, 0.52 + ((c.areaWeight || 1.1) - 1) * 0.14);
+                const boundaryDist = (dist * share) / proj;
+                const clamped = Math.max(12, Math.min(baseCellRadius * 1.35, boundaryDist));
+                if (clamped < maxReach) {
+                  maxReach = clamped;
+                }
+              }
+            }
+
+            points.push({
+              x: cx + dirX * maxReach,
+              y: cy + dirY * maxReach
+            });
+          }
+
+          return { country: c, points };
+        });
+
+        territoryCells.forEach(({ country: c, points }) => {
+          if (points.length < 3) return;
+          const isSelected = selected && selected.id === c.id;
+          const isOrigin = origin && origin.id === c.id;
+
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (let i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
+          }
+          ctx.closePath();
+
+          ctx.globalAlpha = isSelected ? 0.28 : isOrigin ? 0.22 : 0.12;
+          ctx.fillStyle = c.color;
+          ctx.fill();
+
+          ctx.globalAlpha = isSelected ? 0.95 : isOrigin ? 0.85 : 0.52;
+          ctx.strokeStyle = isSelected ? "#ffffff" : isOrigin ? "#facc15" : c.color;
+          ctx.lineWidth = isSelected ? 1.8 : isOrigin ? 1.5 : 0.95;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        const drawnPairs = new Set();
+        countries.forEach(c => {
+          c.neighbors.forEach(nid => {
+            const target = countries[nid];
+            if (!target) return;
+            const key = c.id < target.id ? `${c.id}-${target.id}` : `${target.id}-${c.id}`;
+            if (drawnPairs.has(key)) return;
+            drawnPairs.add(key);
+
+            const isActiveLink =
+              (selected && (selected.id === c.id || selected.id === target.id)) ||
+              (origin && (origin.id === c.id || origin.id === target.id));
+
+            ctx.save();
+            ctx.strokeStyle = isActiveLink ? "rgba(96, 165, 250, 0.72)" : "rgba(148, 163, 184, 0.28)";
+            ctx.lineWidth = isActiveLink ? 1.6 : 1.05;
+            if (!isActiveLink) {
+              ctx.setLineDash([4, 3]);
+            }
+            ctx.beginPath();
+            ctx.moveTo(c.nx * w, c.ny * h);
+            ctx.lineTo(target.nx * w, target.ny * h);
+            ctx.stroke();
+            ctx.restore();
+          });
+        });
+
+        const baseRadius = Math.max(3, Math.min(6, Math.min(w, h) * 0.008));
+        countries.forEach(c => {
+          const x = c.nx * w;
+          const y = c.ny * h;
+          const isSelected = selected && selected.id === c.id;
+          const isOrigin = origin && origin.id === c.id;
+          const r = isSelected ? baseRadius + 2 : baseRadius;
+
+          ctx.beginPath();
+          ctx.arc(x, y, r + 2.5, 0, Math.PI * 2);
+          ctx.strokeStyle = isSelected
+            ? "rgba(255, 255, 255, 0.55)"
+            : isOrigin
+              ? "rgba(250, 204, 21, 0.5)"
+              : "rgba(148, 163, 184, 0.16)";
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fillStyle = c.color;
+          ctx.fill();
+
+          if (isSelected) {
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = "#ffffff";
+            ctx.stroke();
+          } else if (isOrigin) {
+            ctx.lineWidth = 1.75;
+            ctx.strokeStyle = "#facc15";
+            ctx.stroke();
+          } else {
+            ctx.lineWidth = 0.75;
+            ctx.strokeStyle = "#091322";
+            ctx.stroke();
+          }
+
+          if (isSelected || isOrigin || c.name === "United States" || w >= 1100) {
+            ctx.fillStyle = isSelected ? "#ffffff" : "#e2e8f0";
+            ctx.font = isSelected ? "bold 10px Arial" : "9px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(c.name, x, y - r - 3);
+          }
+        });
+
+        if (statusBanner) {
+          ctx.fillStyle = "rgba(220, 38, 38, 0.9)";
+          ctx.fillRect(16, 16, w - 32, 34);
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "bold 13px Arial";
+          ctx.textAlign = "left";
+          ctx.fillText(statusBanner, 28, 38);
+        }
+      } catch (err) {
+        console.error("Map draw error:", err);
+      }
+    }
+
+    canvas.addEventListener("click", (e) => {
+      try {
+        const rect = canvas.getBoundingClientRect();
+        const mx = (e.clientX - rect.left) * (canvas.width / Math.max(1, rect.width));
+        const my = (e.clientY - rect.top) * (canvas.height / Math.max(1, rect.height));
+        const hitRadius = Math.max(7, Math.min(11, Math.min(canvas.width, canvas.height) * 0.015));
+
+        let clicked = null;
+        let bestDist = hitRadius;
+        countries.forEach(c => {
+          const d = Math.hypot(c.nx * canvas.width - mx, c.ny * canvas.height - my);
+          if (d <= bestDist) {
+            bestDist = d;
+            clicked = c;
+          }
+        });
+        if (!clicked) return;
+
+        if (clicked.owner === PLAYER) {
+          const isNeighborOfSelected =
+            selected &&
+            selected.id !== clicked.id &&
+            selected.neighbors.includes(clicked.id);
+          if (!isNeighborOfSelected) {
+            origin = clicked;
+          }
+        }
+
+        selected = clicked;
+        updateUI();
+        drawMap();
+      } catch (err) {
+        statusBanner = "Click error: " + err.message;
+        drawMap();
+      }
+    });
+
+    function updateUI() {
+      const owned = countries.filter(c => c.owner === PLAYER);
+      const monthlyIncome = owned.reduce((sum, c) => sum + c.income, 0);
+      const intoCurrentLevel = playerCaptures % CAPTURES_PER_LEVEL;
+
+      document.getElementById("game-level").textContent = gameLevel;
+      document.getElementById("level-progress").textContent = `${intoCurrentLevel}/${CAPTURES_PER_LEVEL}`;
+      document.getElementById("gold").textContent = gold;
+      document.getElementById("income").textContent = monthlyIncome;
+      document.getElementById("date").textContent = `${MONTHS[month]} ${day}, ${year}`;
+
+      if (!selected) {
+        document.getElementById("t-name").textContent = "Select a Country";
+        document.getElementById("t-owner").textContent = "Owner: -";
+        document.getElementById("t-army").textContent = 0;
+        document.getElementById("t-air").textContent = 0;
+        document.getElementById("t-navy").textContent = 0;
+        document.getElementById("t-income").textContent = 0;
+        document.getElementById("t-inc-lv").textContent = 1;
+        document.getElementById("train-card").classList.add("hidden");
+        document.getElementById("income-card").classList.add("hidden");
+        document.getElementById("dispatch-card").classList.add("hidden");
+        return;
+      }
+
+      const level = selected.incomeLevel || 1;
+      const upgradeCost = getIncomeUpgradeCost(selected);
+      document.getElementById("t-name").textContent = selected.name;
+      document.getElementById("t-owner").textContent = `Owner: ${selected.owner}`;
+      document.getElementById("t-army").textContent = selected.army;
+      document.getElementById("t-air").textContent = selected.air;
+      document.getElementById("t-navy").textContent = selected.navy;
+      document.getElementById("t-income").textContent = selected.income;
+      document.getElementById("t-inc-lv").textContent = level;
+
+      const isOwnedByPlayer = selected.owner === PLAYER;
+      document.getElementById("train-card").classList.toggle("hidden", !isOwnedByPlayer);
+      document.getElementById("income-card").classList.toggle("hidden", !isOwnedByPlayer);
+      if (isOwnedByPlayer) {
+        document.getElementById("train-army-btn").textContent =
+          `+ Army Division ($${(UNIT_STATS.army.cost + unitExpenseAdd.army).toLocaleString("en-US")})`;
+        document.getElementById("train-air-btn").textContent =
+          `+ Air Wing ($${(UNIT_STATS.air.cost + unitExpenseAdd.air).toLocaleString("en-US")})`;
+        document.getElementById("train-navy-btn").textContent =
+          `+ Naval Squadron ($${(UNIT_STATS.navy.cost + unitExpenseAdd.navy).toLocaleString("en-US")})`;
+        document.getElementById("upgrade-income-btn").textContent =
+          `Upgrade Monthly Income (+$${INCOME_UPGRADE_GAIN}/mo · $${upgradeCost.toLocaleString("en-US")})`;
+      }
+
+      const invLevelEl = document.getElementById("invader-level");
+      const invBtn = document.getElementById("invader-ability-btn");
+      if (invLevelEl && invBtn) {
+        invLevelEl.textContent = invaderBonusLevel;
+        if (invaderBonusLevel >= INVADER_ABILITY_MAX) {
+          invBtn.textContent = "Invader Maxed (100/100 invades)";
+          invBtn.disabled = true;
+        } else {
+          invBtn.textContent = `Invader +1 ($${invaderAbilityCost.toLocaleString("en-US")})`;
+          invBtn.disabled = false;
+        }
+      }
+
+      const validOrigin =
+        origin &&
+        origin.owner === PLAYER &&
+        origin.id !== selected.id &&
+        origin.neighbors.includes(selected.id)
+          ? origin
+          : selected.neighbors
+              .map(id => countries[id])
+              .find(c => c && c.owner === PLAYER && c.id !== selected.id);
+
+      if (validOrigin) {
+        origin = validOrigin;
+        document.getElementById("dispatch-card").classList.remove("hidden");
+        const isEnemy = selected.owner !== PLAYER;
+        document.getElementById("dispatch-title").textContent = isEnemy ? "Launch Invasion" : "Send Reinforcements";
+        document.getElementById("dispatch-from").textContent =
+          `From ${validOrigin.name} (A:${validOrigin.army} Air:${validOrigin.air} N:${validOrigin.navy})`;
+
+        const btn = document.getElementById("dispatch-btn");
+        btn.textContent = isEnemy ? "Invade Territory" : "Send Reinforcements";
+        btn.classList.toggle("danger", isEnemy);
+
+        const aInput = document.getElementById("send-army");
+        const airInput = document.getElementById("send-air");
+        const nInput = document.getElementById("send-navy");
+
+        aInput.max = Math.max(0, validOrigin.army - 1);
+        if (parseInt(aInput.value, 10) > aInput.max) aInput.value = aInput.max;
+
+        airInput.max = validOrigin.air;
+        if (parseInt(airInput.value, 10) > airInput.max) airInput.value = airInput.max;
+
+        nInput.max = selected.coastal ? validOrigin.navy : 0;
+        if (parseInt(nInput.value, 10) > nInput.max) nInput.value = nInput.max;
+      } else {
+        document.getElementById("dispatch-card").classList.add("hidden");
+      }
+    }
+
+    function getIncomeUpgradeCost(country) {
+      const level = country.incomeLevel || 1;
+      return INCOME_UPGRADE_BASE_COST + (level - 1) * INCOME_UPGRADE_STEP + incomeExpenseAdd;
+    }
+
+    function getBulkIncomeUpgradeCost(country, count) {
+      let total = 0;
+      const startLevel = country.incomeLevel || 1;
+      for (let i = 0; i < count; i++) {
+        total += INCOME_UPGRADE_BASE_COST + (startLevel - 1 + i) * INCOME_UPGRADE_STEP + incomeExpenseAdd;
+      }
+      return total;
+    }
+
+    function formatQty(qty) {
+      return Number(qty).toLocaleString("en-US");
+    }
+
+    function upgradeMonthlyIncome(count = 1) {
+      if (!selected || selected.owner !== PLAYER) return;
+      const qty = Math.max(1, Number(count) || 1);
+      const cost = qty <= 100000 ? getBulkIncomeUpgradeCost(selected, qty) : getIncomeUpgradeCost(selected) * qty;
+      if (gold < cost) {
+        return;
+      }
+      gold -= cost;
+      const appliedSteps = Math.min(qty, 100000);
+      selected.incomeLevel = (selected.incomeLevel || 1) + appliedSteps;
+      selected.income += INCOME_UPGRADE_GAIN * qty;
+      incomeExpenseAdd += EXPENSE_INCREASE_PER_BUY;
+      updateUI();
+      drawMap();
+    }
+
+    function multiplyMonthlyIncome(factor) {
+      if (!selected || selected.owner !== PLAYER) return;
+      const addAmount = Math.max(1, Number(factor) || 1);
+      const prevIncome = selected.income;
+      selected.income = prevIncome + addAmount;
+      selected.incomeLevel = (selected.incomeLevel || 1) + 1;
+      updateUI();
+      drawMap();
+    }
+
+    function trainUnit(type, count = 1) {
+      if (!selected || selected.owner !== PLAYER) return;
+      const stats = UNIT_STATS[type];
+      if (!stats) return;
+      const qty = Math.max(1, Number(count) || 1);
+      const unitCost = stats.cost + (unitExpenseAdd[type] || 0);
+      const totalCost = unitCost * qty;
+      if (gold < totalCost) {
+        return;
+      }
+      gold -= totalCost;
+      selected[type] = (selected[type] || 0) + qty;
+      unitExpenseAdd[type] = (unitExpenseAdd[type] || 0) + EXPENSE_INCREASE_PER_BUY;
+      updateUI();
+      drawMap();
+    }
+
+    function multiplyForce(type, factor) {
+      if (!selected || selected.owner !== PLAYER) return;
+      if (!UNIT_STATS[type]) return;
+      const addAmount = Math.max(1, Number(factor) || 1);
+      const currentVal = selected[type] || 0;
+      selected[type] = currentVal + addAmount;
+      updateUI();
+      drawMap();
+    }
+
+    function upgradeInvaderAbility() {
+      if (invaderBonusLevel >= INVADER_ABILITY_MAX) {
+        updateUI();
+        return;
+      }
+      if (gold < invaderAbilityCost) {
+        return;
+      }
+      gold -= invaderAbilityCost;
+      invaderBonusLevel += 1;
+      invaderAbilityCost += EXPENSE_INCREASE_PER_BUY;
+      updateUI();
+      drawMap();
+    }
+
+    function triggerBonusInvasions(capturedCountry, faction, factionColor, extraInvades) {
+      if (!capturedCountry || extraInvades <= 0) return;
+
+      const capturedList = [];
+      const queue = [capturedCountry];
+      const visitedIds = new Set([capturedCountry.id]);
+
+      while (capturedList.length < extraInvades) {
+        let target = null;
+
+        for (let i = 0; i < queue.length && !target; i++) {
+          const source = queue[i];
+          const enemyNeighbors = source.neighbors
+            .map(id => countries[id])
+            .filter(nb => nb && nb.owner !== faction && !visitedIds.has(nb.id));
+
+          if (enemyNeighbors.length > 0) {
+            enemyNeighbors.sort((a, b) => getCombatPower(a) - getCombatPower(b));
+            target = enemyNeighbors[0];
+            target.conqueredCount = (target.conqueredCount || 0) + 1;
+            source.conqueredCount = (source.conqueredCount || 0) + 1;
+          }
+        }
+
+        if (!target) {
+          const remaining = countries.filter(c => c.owner !== faction && !visitedIds.has(c.id));
+          if (remaining.length === 0) break;
+          remaining.sort((a, b) => getCombatPower(a) - getCombatPower(b));
+          target = remaining[0];
+          target.conqueredCount = (target.conqueredCount || 0) + 1;
+          capturedCountry.conqueredCount = (capturedCountry.conqueredCount || 0) + 1;
+        }
+
+        visitedIds.add(target.id);
+        target.owner = faction;
+        target.color = factionColor;
+        target.army = Math.max(2, target.army);
+        capturedList.push(target.name);
+        queue.push(target);
+
+        if (selected && selected.id === target.id && faction !== PLAYER) {
+          origin = null;
+        }
+      }
+
+      if (capturedList.length > 0) {
+        if (faction === PLAYER) {
+          checkLevelUp(capturedList.length);
+        }
+      }
+    }
+
+    function dispatchForces() {
+      if (!selected || !origin || origin.id === selected.id) return;
+      const a = Math.max(0, Math.min(parseInt(document.getElementById("send-army").value, 10) || 0, origin.army - 1));
+      const air = Math.max(0, Math.min(parseInt(document.getElementById("send-air").value, 10) || 0, origin.air));
+      const navy = selected.coastal
+        ? Math.max(0, Math.min(parseInt(document.getElementById("send-navy").value, 10) || 0, origin.navy))
+        : 0;
+
+      if (a + air + navy === 0) {
+        return;
+      }
+
+      origin.army -= a;
+      origin.air -= air;
+      origin.navy -= navy;
+
+      if (selected.owner === PLAYER) {
+        selected.army += a;
+        selected.air += air;
+        selected.navy += navy;
+      } else {
+        const atkPower = a * UNIT_STATS.army.power + air * UNIT_STATS.air.power + navy * UNIT_STATS.navy.power;
+        const defPower = getCombatPower(selected);
+        if (atkPower >= defPower) {
+          selected.owner = PLAYER;
+          selected.color = USA_COLOR;
+          selected.army = Math.max(1, Math.floor(a * 0.75));
+          selected.air = Math.floor(air * 0.8);
+          selected.navy = Math.floor(navy * 0.8);
+          selected.conqueredCount = (selected.conqueredCount || 0) + 1;
+          origin.conqueredCount = (origin.conqueredCount || 0) + 1;
+          origin = selected;
+          checkLevelUp(1);
+          if (invaderBonusLevel > 0) {
+            triggerBonusInvasions(selected, PLAYER, USA_COLOR, invaderBonusLevel);
+          }
+        } else {
+          selected.army = Math.max(1, Math.floor(selected.army * 0.65));
+          selected.air = Math.max(0, Math.floor(selected.air * 0.7));
+          selected.navy = Math.max(0, Math.floor(selected.navy * 0.7));
+        }
+      }
+
+      document.getElementById("send-army").value = 0;
+      document.getElementById("send-air").value = 0;
+      document.getElementById("send-navy").value = 0;
+      updateUI();
+      drawMap();
+    }
+
+    function getCombatPower(country) {
+      return (
+        country.army * UNIT_STATS.army.power +
+        country.air * UNIT_STATS.air.power +
+        country.navy * UNIT_STATS.navy.power
+      );
+    }
+
+    function runRivalInvasions() {
+      const rivalOwners = [...new Set(countries.filter(c => c.owner !== PLAYER).map(c => c.owner))];
+      let anyMapChange = false;
+
+      rivalOwners.forEach(faction => {
+        const maxAttacksForFaction = 4;
+        for (let attempt = 0; attempt < maxAttacksForFaction; attempt++) {
+          const rivalBases = countries.filter(c => c.owner === faction && c.army >= 2);
+          if (rivalBases.length === 0) break;
+
+          const attacker = rivalBases[Math.floor(Math.random() * rivalBases.length)];
+          const candidateTargets = attacker.neighbors
+            .map(id => countries[id])
+            .filter(target => target && target.owner !== faction);
+
+          if (candidateTargets.length === 0) continue;
+
+          candidateTargets.sort((a, b) => getCombatPower(a) - getCombatPower(b));
+          const target =
+            Math.random() < 0.75
+              ? candidateTargets[0]
+              : candidateTargets[Math.floor(Math.random() * candidateTargets.length)];
+
+          const sendArmy = Math.max(1, Math.floor((attacker.army - 1) * 0.75));
+          const sendAir = Math.floor(attacker.air * 0.6);
+          const sendNavy = target.coastal ? Math.floor(attacker.navy * 0.6) : 0;
+
+          if (sendArmy < 1 || sendArmy >= attacker.army) continue;
+
+          const atkPower =
+            sendArmy * UNIT_STATS.army.power +
+            sendAir * UNIT_STATS.air.power +
+            sendNavy * UNIT_STATS.navy.power;
+          const defPower = getCombatPower(target) * 1.02;
+
+          attacker.army -= sendArmy;
+          attacker.air -= sendAir;
+          attacker.navy -= sendNavy;
+
+          if (atkPower >= defPower) {
+            target.owner = faction;
+            target.color = attacker.color;
+            target.army = Math.max(2, Math.floor(sendArmy * 0.8));
+            target.air = Math.floor(sendAir * 0.8);
+            target.navy = Math.floor(sendNavy * 0.8);
+            target.conqueredCount = (target.conqueredCount || 0) + 1;
+            attacker.conqueredCount = (attacker.conqueredCount || 0) + 1;
+            anyMapChange = true;
+
+            if (selected && selected.id === target.id) {
+              origin = null;
+            }
+
+            if (target.army >= 3) {
+              const followUpTargets = target.neighbors
+                .map(id => countries[id])
+                .filter(next => next && next.owner !== faction);
+              if (followUpTargets.length > 0) {
+                followUpTargets.sort((a, b) => getCombatPower(a) - getCombatPower(b));
+                const nextTarget = followUpTargets[0];
+                const pushArmy = Math.floor(target.army * 0.5);
+                const pushPower = pushArmy * UNIT_STATS.army.power + Math.floor(target.air * 0.3) * UNIT_STATS.air.power;
+                if (pushArmy >= 1 && pushPower >= getCombatPower(nextTarget)) {
+                  target.army -= pushArmy;
+                  nextTarget.owner = faction;
+                  nextTarget.color = attacker.color;
+                  nextTarget.army = Math.max(1, Math.floor(pushArmy * 0.75));
+                  nextTarget.conqueredCount = (nextTarget.conqueredCount || 0) + 1;
+                  target.conqueredCount = (target.conqueredCount || 0) + 1;
+                  if (selected && selected.id === nextTarget.id) {
+                    origin = null;
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      if (anyMapChange) {
+        drawMap();
+      }
+    }
+
+    function stepClock() {
+      if (paused) return;
+      day += speed;
+      let monthsPassed = 0;
+
+      while (day > 30) {
+        day -= 30;
+        month += 1;
+        monthsPassed += 1;
+
+        if (month > 11) {
+          month = 0;
+          year += 1;
+          gold += 300;
+        }
+
+        const inc = countries.filter(c => c.owner === PLAYER).reduce((s, c) => s + c.income, 0);
+        gold += inc;
+
+        countries.forEach(c => {
+          if (c.owner !== PLAYER) {
+            c.army += 1;
+            if (month % 2 === 0) c.air += 1;
+            if (month % 3 === 0) c.navy += 1;
+          }
+        });
+
+        runRivalInvasions();
+      }
+
+      if (monthsPassed > 0) {
+        drawMap();
+      }
+      updateUI();
+    }
+
+    function togglePause() {
+      paused = !paused;
+      document.getElementById("pause-btn").textContent = paused ? "Resume" : "Pause";
+    }
+
+    function toggleSpeed() {
+      const speeds = [1, 3, 100];
+      const nextIdx = (speeds.indexOf(speed) + 1) % speeds.length;
+      speed = speeds[nextIdx];
+      const btn = document.getElementById("speed-btn");
+      btn.textContent = `Speed: ${speed}x`;
+      btn.classList.toggle("active", speed > 1);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.addEventListener("load", () => {
+      resetGame();
+      setInterval(stepClock, 350);
+    });
+  </script>
+</body>
+</html>
